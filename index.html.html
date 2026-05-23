@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>T&M — Forró do Trabalhador 2026</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --panel: #111111;
+    --border: #222;
+    --accent: #f5a623;
+    --accent2: #e84545;
+    --green: #2ecc71;
+    --blue: #3498db;
+    --purple: #9b59b6;
+    --text: #e8e8e8;
+    --muted: #666;
+    --done-bg: #0d1f0d;
+    --done-text: #3a7a3a;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: 'IBM Plex Sans', sans-serif; min-height: 100vh; }
+
+  /* SETUP OVERLAY */
+  #setupOverlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.97);
+    z-index: 9999; display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+  }
+  .setup-box {
+    background: #111; border: 2px solid var(--accent);
+    border-radius: 12px; padding: 32px; max-width: 520px; width: 100%;
+  }
+  .setup-title {
+    font-family: 'Bebas Neue', cursive; font-size: 1.8rem;
+    color: var(--accent); letter-spacing: 3px; margin-bottom: 8px;
+  }
+  .setup-sub { font-family: 'IBM Plex Mono', monospace; font-size: 0.7rem; color: var(--muted); margin-bottom: 24px; line-height: 1.6; }
+  .setup-label { font-family: 'IBM Plex Mono', monospace; font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; margin-bottom: 6px; display: block; }
+  .setup-input {
+    width: 100%; background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); font-family: 'IBM Plex Mono', monospace; font-size: 0.8rem;
+    padding: 10px 14px; border-radius: 6px; margin-bottom: 16px; outline: none;
+    transition: border-color 0.2s;
+  }
+  .setup-input:focus { border-color: var(--accent); }
+  .setup-btn {
+    width: 100%; background: var(--accent); color: #000;
+    font-family: 'Bebas Neue', cursive; font-size: 1.1rem; letter-spacing: 2px;
+    padding: 12px; border: none; border-radius: 6px; cursor: pointer;
+    transition: opacity 0.2s;
+  }
+  .setup-btn:hover { opacity: 0.85; }
+  .setup-name-row { display: flex; gap: 12px; margin-bottom: 16px; }
+  .setup-name-row .setup-input { margin-bottom: 0; }
+  .setup-error { font-family: 'IBM Plex Mono', monospace; font-size: 0.7rem; color: var(--accent2); margin-top: 12px; display: none; }
+
+  /* CONNECTION STATUS */
+  .conn-status {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: 'IBM Plex Mono', monospace; font-size: 0.65rem;
+    padding: 3px 10px; border-radius: 20px;
+  }
+  .conn-status.connected { color: var(--green); }
+  .conn-status.disconnected { color: var(--accent2); }
+  .conn-status.connecting { color: var(--accent); }
+  .conn-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .conn-status.connected .conn-dot { animation: pulse 2s infinite; }
+
+  /* HEADER */
+  header {
+    background: var(--panel); border-bottom: 2px solid var(--accent);
+    padding: 14px 24px; position: sticky; top: 0; z-index: 100;
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  }
+  .header-title { font-family: 'Bebas Neue', cursive; font-size: 1.8rem; letter-spacing: 3px; color: var(--accent); line-height: 1; }
+  .header-sub { font-family: 'IBM Plex Mono', monospace; font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; }
+  .header-meta { display: flex; flex-direction: column; gap: 3px; }
+  .header-right { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .live-clock { font-family: 'IBM Plex Mono', monospace; font-size: 1.3rem; color: var(--accent); font-weight: 600; }
+  .live-dot { display: inline-block; width: 7px; height: 7px; background: var(--accent2); border-radius: 50%; margin-right: 5px; animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.7)} }
+
+  /* PROGRESS */
+  .progress-group { display: flex; flex-direction: column; gap: 4px; min-width: 150px; }
+  .progress-bar-outer { background: var(--border); height: 5px; border-radius: 3px; overflow: hidden; }
+  .progress-bar-inner { height: 100%; background: linear-gradient(90deg, var(--accent), var(--green)); transition: width 0.5s ease; border-radius: 3px; }
+  .progress-label { font-family: 'IBM Plex Mono', monospace; font-size: 0.7rem; color: var(--text); }
+
+  /* STATS */
+  .stats-bar { padding: 8px 24px; display: flex; gap: 20px; background: #0d0d0d; border-bottom: 1px solid var(--border); flex-wrap: wrap; align-items: center; }
+  .stat { display: flex; align-items: center; gap: 5px; font-family: 'IBM Plex Mono', monospace; font-size: 0.7rem; }
+  .stat-num { font-size: 1rem; font-weight: 600; color: var(--accent); }
+  .stat-label { color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .stat-num.green { color: var(--green); }
+  .stat-num.blue { color: var(--blue); }
+  .user-badge { margin-left: auto; font-family: 'IBM Plex Mono', monospace; font-size: 0.65rem; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .user-badge span { color: var(--accent); }
+
+  /* FILTERS */
+  .filters { padding: 10px 24px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--border); background: #0d0d0d; }
+  .filter-label { font-family: 'IBM Plex Mono', monospace; font-size: 0.62rem; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; }
+  .filter-btn { font-family: 'IBM Plex Mono', monospace; font-size: 0.68rem; padding: 4px 12px; border-radius: 20px; border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; transition: all 0.2s; text-transform: uppercase; letter-spacing: 1px; }
+  .filter-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .filter-btn.active { background: var(--accent); color: #000; border-color: var(--accent); }
+  .search-box { font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 5px 12px; border-radius: 20px; outline: none; width: 180px; transition: border-color 0.2s; }
+  .search-box:focus { border-color: var(--accent); }
+
+  /* LEGEND */
+  .legend { padding: 8px 24px; display: flex; gap: 14px; flex-wrap: wrap; border-bottom: 1px solid var(--border); background: #0d0d0d; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-family: 'IBM Plex Mono', monospace; font-size: 0.6rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .legend-dot { width: 7px; height: 7px; border-radius: 2px; }
+
+  /* PHASE */
+  .phase-header { display: flex; align-items: center; gap: 12px; padding: 10px 24px; background: #0f0f0f; border-top: 2px solid var(--border); border-bottom: 1px solid var(--border); }
+  .phase-name { font-family: 'Bebas Neue', cursive; font-size: 1.05rem; letter-spacing: 3px; color: var(--accent); }
+  .phase-time { font-family: 'IBM Plex Mono', monospace; font-size: 0.68rem; color: var(--muted); margin-left: auto; }
+  .phase-counter { font-family: 'IBM Plex Mono', monospace; font-size: 0.68rem; color: var(--muted); margin-left: 8px; }
+
+  /* CARDS */
+  .cards-grid { padding: 8px 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 8px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; cursor: pointer; transition: all 0.25s; position: relative; overflow: hidden; }
+  .card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--sector-color, var(--muted)); border-radius: 8px 0 0 8px; transition: width 0.2s; }
+  .card:hover::before { width: 5px; }
+  .card:hover { border-color: var(--sector-color, var(--border)); transform: translateY(-1px); box-shadow: 0 4px 20px rgba(0,0,0,0.3); }
+  .card.done { background: var(--done-bg); border-color: #1a3a1a; opacity: 0.7; }
+  .card.done::before { background: var(--green); }
+  .card.done .card-action { color: var(--done-text); }
+  .card.active-now { border-color: var(--accent); }
+  .card.active-now { animation: activeGlow 2.5s ease-in-out infinite; }
+  @keyframes activeGlow { 0%,100%{box-shadow:0 0 0 0 rgba(245,166,35,0)} 50%{box-shadow:0 0 14px 2px rgba(245,166,35,0.18)} }
+  .card.updating { opacity: 0.6; pointer-events: none; }
+
+  .card-top { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+  .card-checkbox { width: 20px; height: 20px; border: 2px solid var(--border); border-radius: 4px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all 0.2s; margin-top: 1px; }
+  .card.done .card-checkbox { background: var(--green); border-color: var(--green); }
+  .card-check-icon { display: none; color: #000; font-size: 12px; font-weight: 700; }
+  .card.done .card-check-icon { display: block; }
+  .card-info { flex: 1; }
+  .card-timing { font-family: 'IBM Plex Mono', monospace; font-size: 0.63rem; color: var(--accent); letter-spacing: 1px; margin-bottom: 3px; }
+  .card.done .card-timing { color: var(--done-text); }
+  .card-sector { display: inline-block; font-family: 'IBM Plex Mono', monospace; font-size: 0.58rem; text-transform: uppercase; letter-spacing: 1.5px; padding: 2px 7px; border-radius: 3px; background: rgba(255,255,255,0.06); color: var(--sector-color, var(--muted)); margin-bottom: 5px; }
+  .card-action { font-size: 0.84rem; font-weight: 600; line-height: 1.4; color: var(--text); }
+  .card-meta { display: flex; gap: 12px; margin-top: 8px; flex-wrap: wrap; }
+  .card-meta-item { display: flex; align-items: center; gap: 5px; font-family: 'IBM Plex Mono', monospace; font-size: 0.62rem; color: var(--muted); }
+  .card-obs { margin-top: 8px; padding: 6px 10px; background: rgba(255,255,255,0.03); border-left: 2px solid var(--muted); border-radius: 0 4px 4px 0; font-size: 0.7rem; color: var(--muted); font-style: italic; line-height: 1.5; }
+  .card-done-by { margin-top: 6px; font-family: 'IBM Plex Mono', monospace; font-size: 0.6rem; color: var(--done-text); display: flex; align-items: center; gap: 4px; }
+  .badge-active { font-family: 'IBM Plex Mono', monospace; font-size: 0.58rem; padding: 2px 6px; background: var(--accent); color: #000; border-radius: 3px; font-weight: 600; letter-spacing: 1px; animation: pulse 1.5s infinite; }
+  .spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.6s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* TOAST */
+  #toast { position: fixed; bottom: 24px; right: 24px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px 18px; font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; color: var(--text); z-index: 9998; opacity: 0; transform: translateY(10px); transition: all 0.3s; pointer-events: none; max-width: 300px; }
+  #toast.show { opacity: 1; transform: translateY(0); }
+  #toast.success { border-color: var(--green); color: var(--green); }
+  #toast.info { border-color: var(--blue); color: var(--blue); }
+
+  /* SECTOR COLORS */
+  .sector-seg { --sector-color: #e84545; }
+  .sector-ab { --sector-color: #f5a623; }
+  .sector-palco { --sector-color: #9b59b6; }
+  .sector-logistica { --sector-color: #3498db; }
+  .sector-prog { --sector-color: #1abc9c; }
+  .sector-mc { --sector-color: #e74c3c; }
+  .sector-limpeza { --sector-color: #2ecc71; }
+  .sector-cred { --sector-color: #f39c12; }
+  .sector-acesso { --sector-color: #16a085; }
+  .sector-encerramento { --sector-color: #95a5a6; }
+
+  @media (max-width: 600px) {
+    .cards-grid { grid-template-columns: 1fr; padding: 8px; }
+    header { padding: 12px 16px; }
+    .setup-name-row { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<!-- SETUP OVERLAY -->
+<div id="setupOverlay">
+  <div class="setup-box">
+    <div class="setup-title">Configuração Inicial</div>
+    <div class="setup-sub">
+      Informe as credenciais do Supabase e seu nome para identificação no painel.<br>
+      Estas informações ficam salvas no navegador — só precisa preencher uma vez por dispositivo.
+    </div>
+
+    <label class="setup-label">Supabase Project URL</label>
+    <input class="setup-input" id="cfgUrl" type="text" placeholder="https://xxxxxxxxxxx.supabase.co" />
+
+    <label class="setup-label">Supabase Anon Key</label>
+    <input class="setup-input" id="cfgKey" type="text" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." />
+
+    <label class="setup-label">Seu nome (para o log de quem marcou)</label>
+    <input class="setup-input" id="cfgName" type="text" placeholder="Ex: Aída, Kelly, Fernanda..." />
+
+    <button class="setup-btn" onclick="saveConfig()">Conectar ao painel →</button>
+    <div class="setup-error" id="setupError">Erro ao conectar. Verifique a URL e a chave e tente novamente.</div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- HEADER -->
+<header>
+  <div class="header-meta">
+    <div class="header-title">T&M — Forró do Trabalhador 2026</div>
+    <div class="header-sub">23/05 (sábado) · Centro Esportivo Fundação Vallourec · 5.000 pessoas</div>
+  </div>
+  <div class="progress-group">
+    <div class="progress-label"><span id="pct">0%</span> concluído</div>
+    <div class="progress-bar-outer"><div class="progress-bar-inner" id="progressBar" style="width:0%"></div></div>
+  </div>
+  <div class="header-right">
+    <div class="live-clock" id="clock"><span class="live-dot"></span>--:--:--</div>
+    <div id="connStatus" class="conn-status connecting"><div class="conn-dot"></div><span>conectando...</span></div>
+  </div>
+</header>
+
+<!-- STATS -->
+<div class="stats-bar">
+  <div class="stat"><span class="stat-num" id="statTotal">0</span><span class="stat-label">ações</span></div>
+  <div class="stat"><span class="stat-num green" id="statDone">0</span><span class="stat-label">prontas</span></div>
+  <div class="stat"><span class="stat-num blue" id="statActive">0</span><span class="stat-label">agora</span></div>
+  <div class="stat"><span class="stat-num" id="statPending" style="color:var(--muted)">0</span><span class="stat-label">pendentes</span></div>
+  <div class="user-badge">👤 <span id="userName">—</span></div>
+</div>
+
+<!-- FILTERS -->
+<div class="filters">
+  <span class="filter-label">Filtrar:</span>
+  <button class="filter-btn active" onclick="setFilter('all',this)">Tudo</button>
+  <button class="filter-btn" onclick="setFilter('active',this)">🟡 Agora</button>
+  <button class="filter-btn" onclick="setFilter('done',this)">✅ Prontos</button>
+  <button class="filter-btn" onclick="setFilter('pending',this)">⬜ Pendentes</button>
+  <input class="search-box" type="text" placeholder="buscar ação..." id="searchInput" oninput="filterSearch()">
+</div>
+
+<!-- LEGEND -->
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:#e84545"></div> Segurança</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#f5a623"></div> A&B</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#9b59b6"></div> Palco</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#3498db"></div> Logística</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#1abc9c"></div> Prog. Artística</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#e74c3c"></div> MC</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#2ecc71"></div> Limpeza/Serviços</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#16a085"></div> Acessibilidade</div>
+</div>
+
+<div id="mainContent"></div>
+
+<script>
+// ─────────────────────────────────────────────
+// DADOS DO T&M
+// ─────────────────────────────────────────────
+const data = [
+  { phase:"⏰ PRÉ-ABERTURA", phaseTime:"07:00 – 10:15", items:[
+    {id:1,start:"07:00",end:"07:00",sector:"CREDENCIAMENTO",sClass:"sector-cred",action:"Abertura guarita para credenciamento antecipado de fornecedores e equipe",resp:"Aída + 2 assist.",equipe:"MNP",obs:"2 pessoas na guarita para conferência de lista e controle de acesso"},
+    {id:2,start:"07:00",end:"08:00",sector:"A&B",sClass:"sector-ab",action:"Chegada Golden Bar (bebidas) — últimos detalhes e checagem de barracas",resp:"MNP",equipe:"Adelso / Golden Bar",obs:"Barracas já montadas desde 22/05"},
+    {id:3,start:"08:00",end:"08:00",sector:"BRINDES",sClass:"sector-logistica",action:"Chegada equipe de distribuição de canecas — 02 pessoas",resp:"Aída / Kelly",equipe:"MNP",obs:""},
+    {id:4,start:"08:00",end:"08:00",sector:"LIMPEZA",sClass:"sector-limpeza",action:"Chegada limpeza: 01 COORD + 06 ASG — varredura final do espaço",resp:"MNP",equipe:"Prime / Leonardo",obs:""},
+    {id:5,start:"08:00",end:"08:00",sector:"SEGURANÇA",sClass:"sector-seg",action:"Chegada e briefing de segurança — 04 AGT posicionados nas entradas e perímetro",resp:"MNP",equipe:"Agata Seg (Prime)",obs:""},
+    {id:6,start:"08:00",end:"08:30",sector:"PALCO",sClass:"sector-palco",action:"Load In / Setup — Felipe Araújo",resp:"Felipe",equipe:"ZBM",obs:""},
+    {id:7,start:"08:00",end:"09:00",sector:"A&B",sClass:"sector-ab",action:"Chegada Adelso (alimentação) — últimos detalhes e checagem de barracas",resp:"MNP",equipe:"Adelso / Golden Bar",obs:"Barracas já montadas desde 22/05"},
+    {id:8,start:"08:00",end:"10:00",sector:"TÉCNICA / PALCO",sClass:"sector-palco",action:"Verificações técnicas finais: som, luz, LED e gerador — checkup completo",resp:"Felipe",equipe:"SuperSom / ZBM / LocLine / Puri",obs:"Testar todos os equipamentos antes de abrir as portarias"},
+    {id:9,start:"08:00",end:"10:00",sector:"PRÊMIOS",sClass:"sector-logistica",action:"Levar para guarita lista de sorteios e vouchers",resp:"Rodrigo",equipe:"Fundação Vallourec",obs:""},
+    {id:10,start:"08:00",end:"09:00",sector:"CREDENCIAMENTO",sClass:"sector-cred",action:"Chegada carregadores — distribuição para toda equipe e postos estratégicos",resp:"Aída",equipe:"Barok",obs:""},
+    {id:11,start:"08:00",end:"10:00",sector:"PALCO",sClass:"sector-palco",action:"Load In / Setup — Felipe Araújo (montagem técnica)",resp:"Felipe",equipe:"SuperSom / ZBM",obs:""},
+    {id:12,start:"08:30",end:"10:15",sector:"PALCO",sClass:"sector-palco",action:"Sound Check / Light Check — Felipe Araújo",resp:"Felipe",equipe:"ZBM",obs:""},
+    {id:13,start:"09:00",end:"09:00",sector:"SEGURANÇA",sClass:"sector-seg",action:"Chegada e briefing de segurança — 26 AGT posicionados nas entradas e perímetro",resp:"MNP / Rodrigo",equipe:"Agata Seg (Prime)",obs:"Passar com Rodrigo e equipe regras de acesso e ingressos"},
+    {id:14,start:"09:00",end:"09:00",sector:"A&B",sClass:"sector-ab",action:"Chegada Mineiro Picolés — posicionamento final dos carrinhos e reposição de freezers",resp:"MNP",equipe:"Mineiro Picolés / Luiz",obs:"Carrinhos volantes distribuídos em setores conforme mapa"},
+    {id:15,start:"09:00",end:"10:00",sector:"BRINQUEDOS",sClass:"sector-logistica",action:"Chegada equipe de brinquedos — posicionamento nos setores e checagem de segurança",resp:"MNP",equipe:"Mágica e Festa / Raphael",obs:""},
+    {id:16,start:"09:00",end:"09:30",sector:"BRIGADISTAS",sClass:"sector-seg",action:"Chegada brigadistas — briefing rápido + posicionamento nos postos (10 brigadistas)",resp:"MNP",equipe:"Brigada Camarão / Fernanda",obs:"Mapa de brigadistas enviado previamente"},
+    {id:17,start:"09:00",end:"10:00",sector:"ACESSIBILIDADE",sClass:"sector-acesso",action:"Chegada Acessibiliza — montagem final Espaço Acolhimento: jogos, puffs, tapete, cantinho mamãe, fraldário",resp:"Aída / Agatha",equipe:"Acessibiliza / Tatiana",obs:"Layout já definido e aprovado previamente"},
+    {id:18,start:"09:00",end:"10:00",sector:"APOIO TICKET",sClass:"sector-cred",action:"Chegada e posicionamento equipe de distribuição de tickets: 08 pessoas",resp:"Rodrigo",equipe:"MNP",obs:"Tickets distribuídos junto ao credenciamento — 1 cartela por participante"},
+    {id:19,start:"09:30",end:"10:00",sector:"PALCO",sClass:"sector-palco",action:"Chegada MC Sandrinha — revisão final do roteiro + briefing de palco",resp:"Felipe / Selma / Pilar",equipe:"Sandrinha",obs:"Confirmar momentos: quadrilha, parabéns, distribuição brindes, shows"},
+    {id:20,start:"09:30",end:"10:00",sector:"ACESSIBILIDADE",sClass:"sector-acesso",action:"Chegada e posicionamento dos 02 Intérpretes de Libras no palco",resp:"MNP",equipe:"Acessibiliza",obs:""},
+    {id:21,start:"09:30",end:"10:00",sector:"PORTARIA",sClass:"sector-cred",action:"Chegada e posicionamento equipe de validação público: 08 validadores",resp:"Aída",equipe:"Credencia / Vandinho",obs:"Posicionamento nos 2 portões de entrada"},
+    {id:22,start:"09:30",end:"10:00",sector:"COMUNICAÇÃO",sClass:"sector-logistica",action:"Chegada fotógrafo externo (PlayP) — briefing rápido de cobertura",resp:"Pilar / Fernanda",equipe:"PlayP",obs:"Briefing enviado previamente"},
+    {id:23,start:"09:30",end:"10:00",sector:"COMUNICAÇÃO",sClass:"sector-logistica",action:"Chegada fotógrafo Bruno / Vallourec e videographer (Dual)",resp:"Pilar / Fernanda",equipe:"Fundação / Dual",obs:""},
+    {id:24,start:"10:15",end:"10:15",sector:"TÉCNICA / PALCO",sClass:"sector-palco",action:"Line Check — Banda Super Som C&A",resp:"Felipe",equipe:"SuperSom / ZBM",obs:""},
+  ]},
+  { phase:"⏰ ABERTURA DO EVENTO", phaseTime:"10:00 – 11:00", items:[
+    {id:25,start:"10:00",end:"11:00",sector:"SEGURANÇA",sClass:"sector-seg",action:"Abertura do estacionamento público (Portaria 2) — 52 vagas",resp:"genilsoon / Seg.",equipe:"Agata Seg / Vigilantes Vallourec",obs:"Vagas por ordem de chegada — gestão por lista de placas"},
+    {id:26,start:"10:00",end:"18:00",sector:"SERVIÇOS MÉDICOS",sClass:"sector-limpeza",action:"Ambulância UTI posicionada — início do serviço médico + Posto Médico ativo",resp:"MNP",equipe:"Medical Save",obs:"UTI + Posto Médico: 10h–18h"},
+    {id:27,start:"10:00",end:"22:00",sector:"LIMPEZA",sClass:"sector-limpeza",action:"Equipe de limpeza: 01 COORD + 17 ASG a partir das 10h — limpeza contínua",resp:"MNP",equipe:"Prime / Leonardo",obs:"Limpeza contínua durante todo evento"},
+    {id:28,start:"10:30",end:"11:00",sector:"PALCO",sClass:"sector-palco",action:"Passagem de som final / teste geral — DJ de abertura e/ou primeiro artista",resp:"Felipe",equipe:"SuperSom / ZBM",obs:""},
+    {id:29,start:"10:30",end:"11:00",sector:"CREDENCIAMENTO",sClass:"sector-cred",action:"Check final nos postos — rádios ativos, validadores, equipe ticket, segurança portaria posicionados",resp:"Aída",equipe:"Credencia / MNP",obs:"Alinhamento final de comunicação por rádio entre todos os postos"},
+    {id:30,start:"10:30",end:"11:00",sector:"BRINDES",sClass:"sector-logistica",action:"Conferir barracas de brindes — canecas + tirantes prontos em local definido",resp:"Kelly",equipe:"Credencia / MNP",obs:""},
+  ]},
+  { phase:"⏰ EVENTO EM ANDAMENTO", phaseTime:"11:00 – 17:00", items:[
+    {id:31,start:"11:00",end:"17:00",sector:"PORTARIA",sClass:"sector-cred",action:"ABERTURA — Portarias 1 e 2 abertas. Conferência de documento + validação QR + entrega ticket alimentação",resp:"MNP / Rodrigo",equipe:"Credenca + MNP",obs:"Obrigatório: conferência de documento. Ticket entregue na entrada."},
+    {id:32,start:"11:00",end:"17:00",sector:"A&B",sClass:"sector-ab",action:"Início do atendimento de alimentação nas barracas (Adelso) — público utiliza tickets",resp:"MNP",equipe:"Adelso Buffet",obs:"Cardápio: espetinhos, caldo mandioca, feijão tropeiro, cachorro quente, milho, canjica, docinhos"},
+    {id:33,start:"11:00",end:"17:00",sector:"A&B",sClass:"sector-ab",action:"Início do atendimento de bebidas (Golden Bar) — suco + refrigerante à vontade",resp:"MNP",equipe:"Golden Bar",obs:""},
+    {id:34,start:"11:00",end:"17:00",sector:"BRINQUEDOS",sClass:"sector-logistica",action:"Abertura dos brinquedos e ativações — carrinhos de pipoca e algodão doce em circulação",resp:"Agatha",equipe:"Mágica e Festa / TedPlay Kids",obs:""},
+    {id:35,start:"11:00",end:"17:00",sector:"ACESSIBILIDADE",sClass:"sector-acesso",action:"Espaço Acolhimento em pleno funcionamento — acessibilidade disponível para todos",resp:"Agatha",equipe:"Acessibiliza / Tatiana",obs:""},
+    {id:36,start:"11:00",end:"11:30",sector:"PROG. ARTÍSTICA",sClass:"sector-prog",action:"Abertura do evento — MC Sandrinha + DJ Edson Lima",resp:"Felipe / Selma",equipe:"MC Sandrinha / DJ Edson Lima",obs:""},
+    {id:37,start:"11:00",end:"11:10",sector:"MC",sClass:"sector-mc",action:"MC: Boas-vindas + Avisos (Espaço Acolhimento, Segurança, Serv. Médico, Sorteios, Coovall, Instagram, Pesquisa)",resp:"MC Sandrinha",equipe:"",obs:"Duração: 10'"},
+    {id:38,start:"11:10",end:"11:30",sector:"MC",sClass:"sector-mc",action:"MC: Apresentação DJ Edson Lima — abertura musical",resp:"MC Sandrinha",equipe:"",obs:"Duração: 1'"},
+    {id:39,start:"11:30",end:"12:30",sector:"PROG. ARTÍSTICA",sClass:"sector-prog",action:"Show Time — Banda Super Som C&A",resp:"Felipe / Selma",equipe:"Banda Super Som C&A",obs:"Convidados: Fundação Vallourec / André Lacerda"},
+    {id:40,start:"11:30",end:"11:30",sector:"MC",sClass:"sector-mc",action:"MC: Apresentação Banda Super Som C&A — show de abertura",resp:"MC Sandrinha",equipe:"",obs:""},
+    {id:41,start:"12:00",end:"12:15",sector:"SORTEIO",sClass:"sector-logistica",action:"Pegar lista atualizada com Vandinho dos participantes que já chegaram",resp:"Selma / Vandinho / Felipinho / Rodrigo",equipe:"Credenca",obs:""},
+    {id:42,start:"12:30",end:"12:40",sector:"PROG. ARTÍSTICA",sClass:"sector-prog",action:"Falas Institucionais",resp:"Selma",equipe:"",obs:""},
+    {id:43,start:"12:30",end:"12:30",sector:"MC",sClass:"sector-mc",action:"MC: Agradecimento Banda Super Som C&A + Introdução Fala Institucional",resp:"MC Sandrinha",equipe:"",obs:"Duração: 1'"},
+    {id:44,start:"12:45",end:"12:45",sector:"PROG. ARTÍSTICA",sClass:"sector-prog",action:"🎂 PARABÉNS FUNDAÇÃO VALLOUREC — bolo fake + efeito especial + MC",resp:"Felipinho / Selma / Pilar / Kelly",equipe:"Sandrinha / Fundação",obs:"Coordenar com segurança/brigadistas para organizar público"},
+    {id:45,start:"12:45",end:"12:45",sector:"MC",sClass:"sector-mc",action:"MC: Agradecimento Diretores + Chamada Sorteio #1 — convidar Sheila Santos e Jum Mutó",resp:"MC Sandrinha",equipe:"",obs:"Duração: 1'"},
+    {id:46,start:"12:45",end:"13:00",sector:"PROG. ARTÍSTICA",sClass:"sector-prog",action:"Sorteio #1 — ao vivo no palco",resp:"Selma / MC Sandrinha",equipe:"MC Sandrinha / Selma Soares",obs:""},
+    {id:47,start:"12:45",end:"13:15",sector:"PROG. ARTÍSTICA",sClass:"sector-prog",action:"Show Time — DJ Edson Lima",resp:"Felipe / Selma",equipe:"DJ Edson Lima",obs:""},
+    {id:48,start:"13:00",end:"13:00",sector:"MC",sClass:"sector-mc",action:"MC: Chamada DJ Edson Lima — retorno à programação musical",resp:"MC Sandrinha",equipe:"",obs:"Duração: 1'"},
+    {id:49,start:"13:00",end:"13:30",sector:"A&B",sClass:"sector-ab",action:"Distribuição dos picolés — carrinhos volantes fazem rotação por todos os setores",resp:"MNP",equipe:"Mineiro Picolés",obs:"Carrinhos distribuídos por setor conforme mapa operacional"},
+    {id:50,start:"13:00",end:"14:00",sector:"A&B",sClass:"sector-ab",action:"Caixas móveis: 02 pessoas com maquininhas para itens comercializados",resp:"MNP",equipe:"MNP + Fornecedores",obs:"Confirmar cardápio final"},
+    {id:51,start:"13:00",end:"17:00",sector:"PRÊMIOS",sClass:"sector-logistica",action:"Entrega de prêmios na portaria para ganhadores",resp:"Leticia",equipe:"Fundação",obs:""},
+    {id:52,start:"13:15",end:"14:15",sector:"PROG. ARTÍSTICA",sClass:"sector-prog",action:"Show Time — Banda Super Som C&A (segunda apresentação)",resp:"Felipe / Selma",equipe:"Banda Super Som C&A / MC Sandrinha / Selma Soares",obs:""},
+    {id:53,start:"13:15",end:"13:15",sector:"MC",sClass:"sector-mc",action:"MC: Chamada Banda Super Som C&A — segunda apresentação",resp:"MC Sandrinha",equipe:"",obs:"Duração: 1'"},
+    {id:54,start:"14:00",end:"15:00",sector:"FOTOS",sClass:"sector-logistica",action:"Organizar participantes para foto com Felipe Araújo",resp:"Pilar / Kelly",equipe:"",obs:""},
+    {id:55,start:"14:15",end:"14:30",sector:"PROG. ARTÍSTICA",sClass:"sector-prog",action:"Sorteio #2 — ao vivo no palco",resp:"Selma / MC Sandrinha",equipe:"DJ Edson Lima / Selma Soares",obs:""},
+    {id:56,start:"14:15",end:"14:15",sector:"MC",sClass:"sector-mc",action:"MC: Agradecimento Banda Super Som C&A + Chamada Sorteio #2",resp:"MC Sandrinha",equipe:"",obs:"Duração: 1'"},
+    {id:57,start:"14:30",end:"15:00",sector:"PROG. ARTÍSTICA",sClass:"sector-prog",action:"GRUPO DE QUADRILHA — apresentação no palco",resp:"MNP / Felipinho / Selma",equipe:"Grupo de Quadrilha",obs:"Confirmar horário com Vallourec. Ficha de alimentação para o grupo."},
+    {id:58,start:"14:30",end:"14:30",sector:"MC",sClass:"sector-mc",action:"MC: Parabenizar vencedores Sorteio #2 + Apresentação Quadrilha Arriba a Saia",resp:"MC Sandrinha",equipe:"",obs:"Duração: 1'"},
+    {id:59,start:"14:30",end:"15:15",sector:"TÉCNICA",sClass:"sector-palco",action:"Line Check — Felipe Araújo (simultâneo com Quadrilha)",resp:"Felipe",equipe:"SuperSom / ZBM / Felipe Araújo",obs:""},
+    {id:60,start:"15:00",end:"15:15",sector:"PROG. ARTÍSTICA",sClass:"sector-prog",action:"Show Time — DJ Edson Lima",resp:"Felipe / Selma",equipe:"DJ Edson Lima / Selma Soares",obs:""},
+    {id:61,start:"15:00",end:"15:00",sector:"MC",sClass:"sector-mc",action:"MC: Agradecimento Quadrilha Arriba a Saia + Chamada DJ Edson Lima",resp:"MC Sandrinha",equipe:"",obs:"Duração: 1'"},
+    {id:62,start:"15:15",end:"16:30",sector:"PROG. ARTÍSTICA",sClass:"sector-prog",action:"⭐ FELIPE ARAÚJO — Show Principal",resp:"Felipinho / Vallourec",equipe:"Felipe Araujo / SuperSom",obs:"Confirmar horário exato com programação Vallourec"},
+    {id:63,start:"15:15",end:"15:15",sector:"MC",sClass:"sector-mc",action:"MC: Apresentação Show Felipe Araújo",resp:"MC Sandrinha",equipe:"",obs:"Duração: 1'"},
+    {id:64,start:"16:00",end:"17:00",sector:"CREDENCIAMENTO",sClass:"sector-cred",action:"Portarias encerram novos acessos — público já dentro permanece até encerramento",resp:"Aída / Segurança",equipe:"Agata Seg / MNP",obs:"Comunicar ao MC para aviso ao público"},
+    {id:65,start:"16:30",end:"17:00",sector:"PROG. ARTÍSTICA",sClass:"sector-prog",action:"Encerramento artístico — agradecimentos MC Sandrinha + anúncios finais",resp:"Felipe / Fernanda",equipe:"Sandrinha",obs:"Mensagem de encerramento + agradecimentos à Fundação Vallourec"},
+    {id:66,start:"16:45",end:"17:00",sector:"PROG. ARTÍSTICA",sClass:"sector-prog",action:"Encerramento final — MC Sandrinha",resp:"Felipe / Selma",equipe:"MC Sandrinha",obs:"Agradecimentos finais ao público e à Fundação Vallourec"},
+  ]},
+  { phase:"⏰ ENCERRAMENTO DO EVENTO", phaseTime:"17:00 – 20:00", items:[
+    {id:67,start:"17:00",end:"18:00",sector:"ENCERRAMENTO",sClass:"sector-encerramento",action:"ENCERRAMENTO OFICIAL — Portarias fechadas. Público orientado a consumir alimentos restantes",resp:"Fernanda / Segurança",equipe:"Agata Seg / MNP",obs:"Proibido sair com alimentos. Comunicar pelo MC antes das 17h."},
+    {id:68,start:"17:00",end:"18:00",sector:"ENCERRAMENTO",sClass:"sector-encerramento",action:"Início da desmontagem parcial: camarins, A&B, materiais técnicos não essenciais",resp:"Aída / Felipe",equipe:"Fornecedores",obs:""},
+    {id:69,start:"17:00",end:"20:00",sector:"LIMPEZA",sClass:"sector-limpeza",action:"Recolha de lixo pós-evento + separação para reciclagem (Associação Vallourec)",resp:"MNP",equipe:"Prime / Assoc. Reciclagem",obs:"Relatório de descarte (CDF) necessário para Vallourec"},
+    {id:70,start:"17:00",end:"19:00",sector:"BRINQUEDOS",sClass:"sector-logistica",action:"Encerramento brinquedos — início desmontagem",resp:"MNP",equipe:"Mágica e Festa / TedPlay Kids",obs:""},
+    {id:71,start:"17:00",end:"18:00",sector:"PORTARIA",sClass:"sector-cred",action:"Guardar materiais Fundação (prêmios, materiais, banners)",resp:"Fundação",equipe:"",obs:""},
+    {id:72,start:"17:00",end:"17:30",sector:"CREDENCIAMENTO",sClass:"sector-cred",action:"Devolução de materiais de credenciamento — equipamentos Credenca + rádios",resp:"Aída",equipe:"Credenca / MrTelecom",obs:""},
+    {id:73,start:"17:00",end:"18:30",sector:"ACERTO VENDAS",sClass:"sector-ab",action:"Acerto de itens vendidos pelo Adelso",resp:"MNP / Selma",equipe:"",obs:""},
+    {id:74,start:"18:00",end:"18:30",sector:"SERVIÇOS MÉDICOS",sClass:"sector-limpeza",action:"Encerramento ambulância + serviço médico — desmontagem posto médico",resp:"MNP",equipe:"Medical Save",obs:""},
+    {id:75,start:"18:00",end:"19:00",sector:"SEGURANÇA",sClass:"sector-seg",action:"Brigadistas encerram serviço (19h) — liberação da equipe",resp:"MNP",equipe:"Brigada Camarão",obs:""},
+  ]},
+  { phase:"⏰ PÓS-EVENTO", phaseTime:"19:00 em diante", items:[
+    {id:76,start:"19:00",end:"20:00",sector:"PÓS-EVENTO",sClass:"sector-logistica",action:"Reunião rápida de encerramento com coordenadores — registro de ocorrências e pendências",resp:"Fernanda",equipe:"Todos os coordenadores",obs:""},
+    {id:77,start:"20:00",end:"08:00",sector:"SEGURANÇA",sClass:"sector-seg",action:"Segurança noturna — 02 AGT 20h–08h (virada para 24/05)",resp:"MNP",equipe:"Agata Seg",obs:""},
+    {id:78,start:"22:00",end:"23:00",sector:"LIMPEZA",sClass:"sector-limpeza",action:"Encerramento limpeza noturna",resp:"MNP",equipe:"Prime",obs:""},
+  ]},
+];
+
+// ─────────────────────────────────────────────
+// ESTADO GLOBAL
+// ─────────────────────────────────────────────
+let supabase = null;
+let currentFilter = 'all';
+let searchTerm = '';
+let doneMap = {}; // { id: { done: bool, updated_by: string, updated_at: string } }
+let userName = '';
+let realtimeChannel = null;
+
+// ─────────────────────────────────────────────
+// CONFIG / SETUP
+// ─────────────────────────────────────────────
+function loadConfig() {
+  const url = localStorage.getItem('sb_url');
+  const key = localStorage.getItem('sb_key');
+  const name = localStorage.getItem('sb_name');
+  if (url && key && name) {
+    document.getElementById('cfgUrl').value = url;
+    document.getElementById('cfgKey').value = key;
+    document.getElementById('cfgName').value = name;
+    initSupabase(url, key, name);
+  }
+}
+
+async function saveConfig() {
+  const url = document.getElementById('cfgUrl').value.trim();
+  const key = document.getElementById('cfgKey').value.trim();
+  const name = document.getElementById('cfgName').value.trim();
+  const errEl = document.getElementById('setupError');
+  errEl.style.display = 'none';
+
+  if (!url || !key || !name) {
+    errEl.textContent = 'Preencha todos os campos.';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  // Teste de conexão rápido
+  try {
+    const res = await fetch(`${url}/rest/v1/tm_status?limit=1`, {
+      headers: { 'apikey': key, 'Authorization': `Bearer ${key}` }
+    });
+    if (!res.ok) throw new Error('Resposta não OK');
+  } catch(e) {
+    errEl.textContent = 'Erro ao conectar. Verifique a URL e a chave e tente novamente.';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  localStorage.setItem('sb_url', url);
+  localStorage.setItem('sb_key', key);
+  localStorage.setItem('sb_name', name);
+  initSupabase(url, key, name);
+}
+
+// ─────────────────────────────────────────────
+// SUPABASE
+// ─────────────────────────────────────────────
+function initSupabase(url, key, name) {
+  userName = name;
+  document.getElementById('userName').textContent = name;
+  document.getElementById('setupOverlay').style.display = 'none';
+  setConnStatus('connecting', 'conectando...');
+
+  supabase = { url, key };
+
+  fetchAll().then(() => {
+    subscribeRealtime();
+    updateClock();
+    setInterval(updateClock, 1000);
+    setInterval(() => render(false), 30000);
+    render(true);
+  });
+}
+
+async function apiGet(query) {
+  const res = await fetch(`${supabase.url}/rest/v1/${query}`, {
+    headers: {
+      'apikey': supabase.key,
+      'Authorization': `Bearer ${supabase.key}`,
+      'Content-Type': 'application/json'
+    }
+  });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+async function apiUpsert(body) {
+  const res = await fetch(`${supabase.url}/rest/v1/tm_status`, {
+    method: 'POST',
+    headers: {
+      'apikey': supabase.key,
+      'Authorization': `Bearer ${supabase.key}`,
+      'Content-Type': 'application/json',
+      'Prefer': 'resolution=merge-duplicates'
+    },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) throw new Error(await res.text());
+}
+
+async function fetchAll() {
+  try {
+    const rows = await apiGet('tm_status?select=*');
+    doneMap = {};
+    rows.forEach(r => { doneMap[r.id] = { done: r.done, updated_by: r.updated_by, updated_at: r.updated_at }; });
+    setConnStatus('connected', 'ao vivo');
+  } catch(e) {
+    setConnStatus('disconnected', 'erro');
+    showToast('Erro ao carregar dados do servidor', 'error');
+  }
+}
+
+function subscribeRealtime() {
+  // Polling a cada 3 segundos (compatível com qualquer plano Supabase)
+  setInterval(async () => {
+    try {
+      const rows = await apiGet('tm_status?select=*');
+      let changed = false;
+      rows.forEach(r => {
+        const prev = doneMap[r.id];
+        if (!prev || prev.done !== r.done) {
+          doneMap[r.id] = { done: r.done, updated_by: r.updated_by, updated_at: r.updated_at };
+          if (prev && prev.done !== r.done && r.updated_by !== userName) {
+            const item = data.flatMap(p => p.items).find(i => i.id === r.id);
+            if (item) showToast(`✅ ${r.updated_by} marcou: ${item.action.substring(0,50)}...`, 'info');
+          }
+          changed = true;
+        }
+      });
+      if (changed) render(false);
+      setConnStatus('connected', 'ao vivo');
+    } catch(e) {
+      setConnStatus('disconnected', 'sem conexão');
+    }
+  }, 3000);
+}
+
+async function toggleDone(id) {
+  const current = doneMap[id] ? doneMap[id].done : false;
+  const newDone = !current;
+
+  // Otimismo: atualiza UI imediatamente
+  doneMap[id] = { done: newDone, updated_by: userName, updated_at: new Date().toISOString() };
+  render(false);
+
+  // Marca card como atualizando
+  const cardEl = document.getElementById(`card_${id}`);
+  if (cardEl) cardEl.classList.add('updating');
+
+  try {
+    await apiUpsert({ id, done: newDone, updated_by: userName, updated_at: new Date().toISOString() });
+    if (cardEl) cardEl.classList.remove('updating');
+    if (newDone) showToast('✅ Marcado como concluído!', 'success');
+  } catch(e) {
+    // Reverte se falhar
+    doneMap[id] = { done: current, updated_by: doneMap[id]?.updated_by, updated_at: doneMap[id]?.updated_at };
+    render(false);
+    showToast('Erro ao salvar. Tente novamente.', 'error');
+  }
+}
+
+// ─────────────────────────────────────────────
+// UI HELPERS
+// ─────────────────────────────────────────────
+function setConnStatus(type, text) {
+  const el = document.getElementById('connStatus');
+  el.className = `conn-status ${type}`;
+  el.innerHTML = `<div class="conn-dot"></div><span>${text}</span>`;
+}
+
+function showToast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `show ${type || ''}`;
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => { t.className = ''; }, 3500);
+}
+
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  render(false);
+}
+
+function filterSearch() {
+  searchTerm = document.getElementById('searchInput').value.toLowerCase();
+  render(false);
+}
+
+function timeToMinutes(t) {
+  const [h, m] = t.split(':').map(Number);
+  return h * 60 + m;
+}
+
+function isActive(item) {
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const s = timeToMinutes(item.start), e = timeToMinutes(item.end);
+  if (s === e) return nowMin === s;
+  return nowMin >= s && nowMin <= e;
+}
+
+function updateClock() {
+  const now = new Date();
+  const pad = n => String(n).padStart(2,'0');
+  document.getElementById('clock').innerHTML = `<span class="live-dot"></span>${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+}
+
+// ─────────────────────────────────────────────
+// RENDER
+// ─────────────────────────────────────────────
+function render(animate) {
+  const container = document.getElementById('mainContent');
+  const allItems = data.flatMap(p => p.items);
+  const total = allItems.length;
+  const doneCount = allItems.filter(i => doneMap[i.id]?.done).length;
+  const activeCount = allItems.filter(i => isActive(i) && !doneMap[i.id]?.done).length;
+
+  document.getElementById('statTotal').textContent = total;
+  document.getElementById('statDone').textContent = doneCount;
+  document.getElementById('statActive').textContent = activeCount;
+  document.getElementById('statPending').textContent = total - doneCount;
+  const pct = Math.round((doneCount / total) * 100);
+  document.getElementById('pct').textContent = pct + '%';
+  document.getElementById('progressBar').style.width = pct + '%';
+
+  container.innerHTML = '';
+
+  data.forEach(phase => {
+    const filtered = phase.items.filter(item => {
+      const isDone = doneMap[item.id]?.done;
+      const active = isActive(item);
+      if (currentFilter === 'done' && !isDone) return false;
+      if (currentFilter === 'pending' && isDone) return false;
+      if (currentFilter === 'active' && (isDone || !active)) return false;
+      if (searchTerm) {
+        const hay = [item.action, item.sector, item.resp, item.equipe].join(' ').toLowerCase();
+        if (!hay.includes(searchTerm)) return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) return;
+
+    const doneInPhase = phase.items.filter(i => doneMap[i.id]?.done).length;
+    const phaseDiv = document.createElement('div');
+
+    phaseDiv.innerHTML = `
+      <div class="phase-header">
+        <span class="phase-name">${phase.phase}</span>
+        <span class="phase-time">${phase.phaseTime}</span>
+        <span class="phase-counter">${doneInPhase}/${phase.items.length}</span>
+      </div>
+      <div class="cards-grid"></div>
+    `;
+    container.appendChild(phaseDiv);
+    const grid = phaseDiv.querySelector('.cards-grid');
+
+    filtered.forEach(item => {
+      const isDone = doneMap[item.id]?.done;
+      const doneBy = doneMap[item.id]?.updated_by;
+      const active = isActive(item) && !isDone;
+
+      const card = document.createElement('div');
+      card.className = `card ${item.sClass} ${isDone ? 'done' : ''} ${active ? 'active-now' : ''}`;
+      card.id = `card_${item.id}`;
+      card.onclick = () => toggleDone(item.id);
+
+      card.innerHTML = `
+        <div class="card-top">
+          <div class="card-checkbox"><span class="card-check-icon">✓</span></div>
+          <div class="card-info">
+            <div class="card-timing">${item.start}${item.start !== item.end ? ' → '+item.end : ''} ${active ? '<span class="badge-active">AGORA</span>' : ''}</div>
+            <div class="card-sector">${item.sector}</div>
+            <div class="card-action">${item.action}</div>
+          </div>
+        </div>
+        <div class="card-meta">
+          ${item.resp ? `<div class="card-meta-item">👤 ${item.resp}</div>` : ''}
+          ${item.equipe ? `<div class="card-meta-item">🔧 ${item.equipe}</div>` : ''}
+        </div>
+        ${item.obs ? `<div class="card-obs">💬 ${item.obs}</div>` : ''}
+        ${isDone && doneBy ? `<div class="card-done-by">✅ Concluído por <strong style="color:var(--green);margin-left:3px">${doneBy}</strong></div>` : ''}
+      `;
+      grid.appendChild(card);
+    });
+  });
+}
+
+// ─────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────
+loadConfig();
+</script>
+</body>
+</html>
